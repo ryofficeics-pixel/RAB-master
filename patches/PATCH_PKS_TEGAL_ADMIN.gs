@@ -14,9 +14,12 @@ function terapkanPatch(){
   if(miss.length)throw new Error('Sheet tidak ditemukan: '+miss.join(', ')+'. Dibatalkan.');
   var ts=Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyy-MM-dd HH:mm');
   var bk=DriveApp.getFileById(ss.getId()).makeCopy('BACKUP sebelum patch '+ts+' - '+ss.getName());
-  var nF=0,nC=0,bad=[],done=[];
+  var nF=0,nC=0,bad=[],done=[],gagalSheet=[];
   Object.keys(P).forEach(function(n){
     var sh=ss.getSheetByName(n),d=P[n],i;
+    try{
+    var fl=sh.getFilter();if(fl){fl.remove();gagalSheet.push(n+': filter dihapus (tidak didukung saat patch); pasang lagi lewat Data > Create a filter bila perlu');}
+    if(sh.getMaxRows()>0)sh.showRows(1,sh.getMaxRows());
     if(d.rebuild){var dr=sh.getDataRange();dr.breakApart();sh.clear();sh.clearConditionalFormatRules();dr.clearDataValidations();}
     if(d.clears.length)sh.getRangeList(d.clears).clearContent();
     d.runs.forEach(function(r){
@@ -54,12 +57,13 @@ function terapkanPatch(){
       if(N(sh.getRange(m[1]+e).getFormula())!==N(r[3]))bad.push(n+'!'+m[1]+e);});
     d.consts.forEach(function(c){var v=c[1];if(v&&typeof v==='object')return;if(String(sh.getRange(c[0]).getValue())!==String(v)&&Number(sh.getRange(c[0]).getValue())!==Number(v))bad.push(n+'!'+c[0]);});
     done.push(n);
+    }catch(ex){gagalSheet.push(n+': GAGAL '+ex.message+' (sheet ini belum selesai; jalankan ulang)');}
   });
   var lg=ss.getSheetByName('PATCH LOG')||ss.insertSheet('PATCH LOG'),r0=lg.getLastRow()+(lg.getLastRow()?2:1);
   var rows=[[TITLE,ts,'Backup: '+bk.getUrl()],['Sheet dipatch',done.join(', ')],['Rumus ditulis',nF],['Nilai/label ditulis',nC],['Verifikasi gagal',bad.length,bad.slice(0,30).join(', ')]];
-  NOTES.forEach(function(x){rows.push(['Catatan',x]);});
+  NOTES.concat(gagalSheet).forEach(function(x){rows.push(['Catatan',x]);});
   rows.forEach(function(x,i){lg.getRange(r0+i,1,1,x.length).setValues([x]);});
-  ss.toast('Patch selesai. Rumus '+nF+', nilai '+nC+', verifikasi gagal '+bad.length+'. Lihat PATCH LOG.','Patch',15);
+  ss.toast((gagalSheet.length?'ADA MASALAH (lihat PATCH LOG). ':'')+'Patch selesai. Rumus '+nF+', nilai '+nC+', verifikasi gagal '+bad.length+'. Lihat PATCH LOG.','Patch',15);
   return {rumus:nF,nilai:nC,gagal:bad};
 }
 function letterIdx_(c){var n=0,i;for(i=0;i<c.length;i++)n=n*26+c.charCodeAt(i)-64;return n;}
