@@ -56,6 +56,7 @@ details{font-size:11px;color:#000}summary{cursor:pointer}details.card ol{margin:
 <p class=hint>Start/Finish (week atau bulan, sesuai mode periode) di atas = usulan jadwal otomatis (seksi berurutan dengan tumpang-tindih 1 minggu). Ubah sesuai rencana lapangan.</p><label style="flex-direction:row;align-items:center;gap:6px;margin-bottom:8px"><input type=checkbox id=sdg> Tampilkan kolom D–G (spek, vol, sat, harga) di sheet BOBOT PEK (default: disembunyikan)</label><label style="flex-direction:row;align-items:center;gap:6px;margin-bottom:8px"><input type=checkbox id=rdm> Sertakan sheet README CARA PAKAI (default: tidak)</label><label style="flex-direction:row;align-items:center;gap:6px;margin-bottom:8px">Jenis file <select id=fm><option value=sp>Staff (tanpa harga, online) + Admin (harga) + script sinkron (.gs) = 3 unduhan (disarankan)</option><option value=full>Lengkap (1 file, ada harga) - untuk uji / pemakaian sendiri</option></select></label><button id=mk style="font-size:15px;padding:10px 18px">Buat Excel</button></div></div>
 <details class=card><summary><b>Prinsip &amp; metode yang dipakai</b></summary><ol><li>Bobot item = jumlah harga item ÷ JUMLAH PEKERJAAN (sebelum overhead) × 100.</li><li>TS menampilkan setiap item (A1, B1, …) dengan baris plan dan aktual; nama dan bobot mengacu ke RAB UPDATE.</li><li>Plan = bobot item ÷ durasi minggu (Start/Finish week di BOBOT PEK); aktual = dari PRODUKTIVITAS HARIAN (volume harian ÷ volume target × bobot).</li><li>Satu tanggal mulai proyek di KALENDER MINGGU menggeser semua minggu dan tanggal.</li><li>Kurva S plan (biru) dan realisasi (merah) sama-sama mulai dari titik nol.</li><li>Validasi: volume × harga dibanding jumlah di PDF, subtotal seksi dan jumlah pekerjaan dibanding PDF. Baris bertanda &quot;Beda PDF&quot; perlu diperiksa.</li><li>Perlakuan PDF scan: garis tabel dibuang lalu OCR; PDF teks dibaca langsung. Selalu koreksi hasil OCR di tabel sebelum membuat Excel.</li></ol></details>
 </div></main><script>
+const NOK=/^(?:\d+|[A-Z]{1,2}\.\d+(?:\.\d+)*)$/;/* nomor urut: 12 atau kode D.09 */
 const NUM=/^\(?-?\d[\d.,]*\)?$/, isNum=s=>NUM.test(s), isAmt=s=>isNum(s)||s==='-';
 let ID=false;
 function toNum(s){s=s.replace(/[()]/g,'');if(s==='-')return 0;return parseFloat(ID?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,''))}
@@ -64,11 +65,26 @@ const median=a=>{a=a.slice().sort((x,y)=>x-y);return a[Math.floor(a.length/2)]||
 function words(items){const o=[];for(const it of items){const p=it.s.split(/(\s+)/);let off=0;const L=it.s.length||1;
  for(let w of p){w=w.replace(/^[|_\[\]{}]+|[|_\[\]{}]+$/g,'').replace(/^[—–_]+(?=[\d(])/,'').replace(/^(?:Rp|IDR)\.?(?=[\d(])/i,'');if(/^(?:Rp|IDR)\.?$/i.test(w.trim()))w='';if(w.trim()){o.push({s:w,x:it.x+it.w*off/L,x1:it.x+it.w*(off+w.length)/L,y:it.y,h:it.h})}off+=w.length}}return o}
 /* items: [{s,x,w,y,h}] y grows downward, continuous across pages */
-function parseQuotation(items,tf){
+function parseQuotation(items,tf,opt){
  const W=words(items),hm=median(W.map(w=>w.h)),tol=(tf||0.5)*hm,gapMin=1.2*hm;
  W.sort((a,b)=>a.y-b.y||a.x-b.x);const lines=[];
  for(const w of W){const l=lines[lines.length-1];if(l&&Math.abs(w.y-l.y)<=tol){l.t.push(w);l.y+=(w.y-l.y)/l.t.length}else lines.push({y:w.y,t:[w]})}
  lines.forEach(l=>l.t.sort((a,b)=>a.x-b.x));
+ /* PDF dengan dua kolom total (mis. 'Total Opsi 1' | 'Total Opsi 2'): ambil satu kolom (opt), kolom lain dibuang; item yang tidak punya angka di kolom terpilih dilewati */
+ let dual=null;
+ {const hl=lines.find(l=>l.t.filter(w=>/^total$/i.test(w.s)).length>=2);
+  if(hl){const ti=hl.t.map((w,i)=>/^total$/i.test(w.s)?i:-1).filter(i=>i>=0),x0=hl.t[ti[0]].x-5,
+    labs=ti.map((i,k)=>hl.t.slice(i+1,k+1<ti.length?ti[k+1]:hl.t.length).map(w=>w.s).join(' ')||('Total '+(k+1))),xe=[];
+   for(const l of lines)if(l!==hl)for(const w of l.t)if(isAmt(w.s)&&w.s!=='-'&&w.x1>x0)xe.push(w.x1);
+   xe.sort((a,b)=>a-b);const cs=[];for(const v of xe){const c=cs[cs.length-1];if(c&&v-c.e<=15){c.e=v;c.n++}else cs.push({e:v,n:1})}
+   /* kolom total = gugus tepi-kanan angka yang paling sering muncul (abaikan angka nyasar di spek) */
+   cs.sort((a,b)=>b.n-a.n);cs.length=Math.min(cs.length,ti.length);cs.sort((a,b)=>a.e-b.e);
+   if(cs.length===ti.length&&cs.every(c=>c.n>=3))dual={cols:cs.map(c=>c.e),labels:labs,opt:Math.max(0,Math.min(opt||0,ti.length-1))}}}
+ if(dual){const near=w=>{let bi=-1,bd=15;dual.cols.forEach((e,i)=>{const d=Math.abs(w.x1-e);if(d<=bd){bd=d;bi=i}});return bi};
+  for(const l of lines){const t=l.t;let s=t.length;while(s>1&&isAmt(t[s-1].s)&&t[s-1].s!=='-'&&near(t[s-1])>=0)s--;
+   const tail=t.slice(s);if(!tail.length)continue;const keep=tail.filter(w=>near(w)===dual.opt);
+   if(!keep.length)keep.push({s:'0',x:dual.cols[dual.opt]-10,x1:dual.cols[dual.opt],y:l.y,h:tail[0].h,skip:true});
+   l.t=t.slice(0,s).concat(keep)}}
  let idc=0,enc=0;for(const w of W){if(/^\d+,\d{1,2}$/.test(w.s)||/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(w.s))idc++;else if(/^\d+\.\d{1,2}$/.test(w.s)||/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(w.s))enc++}ID=idc>enc;
  const pageW=Math.max(...W.map(w=>w.x1)),txt=l=>l.t.map(w=>w.s).join(' ');
  const meta={client:'',project:'',quo:'',date:''},pre=[];let started=false,secs=[],cur=null,extras=[],E=[];
@@ -96,10 +112,10 @@ function parseQuotation(items,tf){
    if(k>=2&&isNum(t[k].s)&&!isAmt(t[k-1].s)&&t[k-1].s.length<=6&&isNum(t[k-2].s)){price=toNum(t[k].s);sat=t[k-1].s;vol=toNum(t[k-2].s);k-=3}
    else if(k>=1&&last!=='-'&&isNum(t[k].s)&&isNum(t[k-1].s)&&t[k].s!==t[k-1].s&&toNum(t[k].s)>=1000&&Math.abs(toNum(t[k-1].s)*toNum(t[k].s)-toNum(last))<=Math.max(1,0.002*toNum(last))){price=toNum(t[k].s);vol=toNum(t[k-1].s);sat='';k-=2}
    else if(last!=='-'){if(/^\d{1,2}$/.test(last))asText=true;else{E.push({k:'b'});continue}}
-   if(!asText){const r=t.slice(0,k+1);let no=null;if(r.length&&/^\d+$/.test(r[0].s))no=r.shift().s;
+   if(!asText){const r=t.slice(0,k+1);let no=null;if(r.length&&NOK.test(r[0].s))no=r.shift().s;
    if(!r.length&&no==null&&price==null){E.push({k:'b'});continue}
-   E.push({k:'a',y:l.y,sec:secOf(),no,r,vol,sat,price,amt:toNum(last)});continue}}
-  if(/^\d+$/.test(t[0].s)&&n>1)E.push({k:'t',y:l.y,no:t[0].s,nx:t[0].x,t:t.slice(1)});else E.push({k:'t',y:l.y,t})}
+   E.push({k:'a',y:l.y,sec:secOf(),no,r,vol,sat,price,amt:toNum(last),skip:!!t[n-1].skip});continue}}
+  if(NOK.test(t[0].s)&&n>1)E.push({k:'t',y:l.y,no:t[0].s,nx:t[0].x,t:t.slice(1)});else E.push({k:'t',y:l.y,t})}
  /* spec column x = most common x after a wide gap */
  const xs={};for(const e of E){const ln=e.k==='a'?e.r:e.k==='t'?e.t:[];for(let i=1;i<ln.length;i++)if(ln[i].x-ln[i-1].x1>gapMin){const b=Math.round(ln[i].x/4);xs[b]=(xs[b]||0)+1}}
  const best=Object.entries(xs).sort((a,b)=>b[1]-a[1])[0],specX=best?best[0]*4:Infinity;
@@ -128,7 +144,7 @@ function parseQuotation(items,tf){
   return{out,bad,mode}};
  if(typeof DEBUG!=='undefined')console.log('bad',['bottom','center','top','cluster'].map(m=>m+':'+build(m).bad).join(' '));
  const pick=['bottom','center','top','cluster'].map(build).reduce((p,c)=>c.bad<p.bad?c:p);
- for(const e of pick.out)e.sec.items.push({name:e.name,spec:e.spec,vol:e.vol,sat:/^[Il1]s$/.test(e.sat||'')?'ls':(e.sat||''),price:e.price,amt:e.amt,
+ for(const e of pick.out)if(!e.skip)e.sec.items.push({name:e.name,spec:e.spec,vol:e.vol,sat:/^[Il1]s$/.test(e.sat||'')?'ls':(e.sat||''),price:e.price,amt:e.amt,
    flag:e.vol!=null&&e.price!=null&&Math.abs(e.vol*e.price-e.amt)>Math.max(1,e.amt*0.001)});
  /* meta from header block (left part only) */
  const pl=pre.map(l=>({s:l.t.filter(w=>w.x<pageW*0.6).map(w=>w.s).join(' ').trim(),h:median(l.t.map(w=>w.h))})).filter(o=>o.s),hm0=median(pl.map(o=>o.h)),all=pre.map(txt).join(' ');
@@ -141,7 +157,7 @@ function parseQuotation(items,tf){
  const ov=extras.find(e=>/overhead/i.test(e.label)),dc=extras.find(e=>/^disc/i.test(e.label)),jp=extras.find(e=>/jumlah pekerjaan/i.test(e.label)),gt=extras.find(e=>/grand total/i.test(e.label));
  secs=secs.filter(s=>s.items.length);
  const subs=extras.filter(e=>/sub\s*total/i.test(e.label));
- return{meta,mode:pick.mode,secs,overhead:ov&&ov.pct!=null?ov.pct:0,disc:dc?dc.amt||0:0,pdfTotal:jp?jp.amt:(gt&&!ov?gt.amt:null),pdfGrand:gt?gt.amt:null,rnd:(()=>{const pr=extras.find(e=>/pembulatan|dibulatkan/i.test(e.label)),ta=extras.find(e=>/total anggaran/i.test(e.label)),base=gt&&gt.amt!=null?gt.amt:(ta?ta.amt:(jp?jp.amt:null));
+ return{meta,dual,mode:pick.mode,secs,overhead:ov&&ov.pct!=null?ov.pct:0,disc:dc?dc.amt||0:0,pdfTotal:jp?jp.amt:(gt&&!ov?gt.amt:null),pdfGrand:gt?gt.amt:null,rnd:(()=>{const pr=extras.find(e=>/pembulatan|dibulatkan/i.test(e.label)),ta=extras.find(e=>/total anggaran/i.test(e.label)),base=gt&&gt.amt!=null?gt.amt:(ta?ta.amt:(jp?jp.amt:null));
   if(!pr||pr.amt==null||base==null)return{n:6,down:false};const rd=(x,n,d)=>{const f=Math.pow(10,n);return(d?Math.floor(x/f):Math.round(x/f))*f};
   for(const d of[false,true])for(let n=6;n>=0;n--)if(rd(base,n,d)===pr.amt)return{n,down:d};return{n:6,down:false}})(),subtotals:subs.length?subs:secs.map(x=>({amt:x.pdfSub!=null?x.pdfSub:null}))}}
 /* default schedule: sections in sequence with 1-week overlap, spread over the project weeks */
@@ -3629,7 +3645,7 @@ function diagnose(it){const amt=it.pdfAmt!=null?it.pdfAmt:it.amt,v0=it.vol0!=nul
  return null}
 
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let M=null;const say=t=>$('st').textContent=t;
+let M=null,RP=null;const say=t=>$('st').textContent=t;
 const load=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('Gagal memuat '+src));document.head.appendChild(s)});
 function eraseLines(g,W,H){const pass=(n,m,idx,minlen)=>{for(let a=0;a<n;a++){let s=-1,last=-1;const fl=()=>{if(s>=0&&last-s+1>=minlen)for(let b=s;b<=last;b++){const i=idx(a,b);if(g[i]<175)g[i]=255}s=-1};
   for(let b=0;b<m;b++){if(g[idx(a,b)]<175){if(s<0)s=b;else if(b-last>9){fl();s=b}last=b}}fl()}};
@@ -3674,7 +3690,7 @@ function render(){if(!M)return;pmTxt();$('meta').style.display='block';if(!M.met
    `<td><div style="display:flex;align-items:center;gap:4px"><input class="n ${ok?'':'bad'}" style="width:auto;flex:1;min-width:0" data-k=${k} data-i=${i} data-f=amt value="${Math.round(a)}" size=9>${ok?'':`<span class=warn data-tip="${esc('<b>Jumlah tidak cocok dengan PDF</b><br>Vol × harga = <b>'+fm(a)+'</b><br>Jumlah di PDF = <b>'+fm(it.pdfAmt||0)+'</b><br>Selisih = <b>'+fm(diff)+'</b><br>'+(()=>{const g=diagnose(it);return g?(g.kind==='vol'?'<i>Kemungkinan besar volume di PDF dibulatkan (tampil '+it.vol0+', aslinya ≈ <b>'+(+g.val.toFixed(4))+'</b>). Klik <b>Perbaiki otomatis</b>.</i>':'<i>Kemungkinan harga satuan salah baca; jumlah ÷ vol = <b>'+fm(g.val)+'</b>. Klik <b>Perbaiki otomatis</b>.</i>'):'<i>Penyebab tidak jelas: vol / harga / jumlah salah baca (OCR). Cek manual ke PDF.</i>'})()+'<br>Perbaiki Vol/Harga, atau isi kolom Jumlah langsung (volume atau harga dihitung ulang dari jumlah); tanda Beda PDF hilang setelah diedit.')}">cek</span>`}</div></td>`+['s','f'].map(f=>`<td><input class=n data-k=${k} data-i=${i} data-f=${f} value="${it[f]??''}" size=2></td>`).join('')+`<td><input list=pld data-k=${k} data-i=${i} data-f=pel value="${esc(it.pel||'')}" size=12 placeholder="pilih/ketik"></td><td style="white-space:nowrap"><button data-split="${k},${i}" title="Pecah item ini menjadi beberapa bagian (tiap bagian punya pelaksana, volume, harga sendiri)">÷</button> <button data-del="${k},${i}">×</button>${it.grp?` <span class="${Math.abs(gs[it.grp]-it.grpAmt)>1?'bad':''}" style="font-size:10px" title="Total semua bagian dibanding nilai item asal (${esc(it.grpName||'')})">÷ ${fm(gs[it.grp])} / ${fm(it.grpAmt)}</span>`:''}</td></tr>`});
   const ps=M.subtotals[k]?M.subtotals[k].amt:null;tot+=sub;
   h+=`<tr class=sub><td></td><td colspan=5>Subtotal ${esc(s.L)}</td><td class="n ${ps!=null&&Math.abs(ps-sub)>1?'bad':''}">${fm(sub)}</td><td colspan=5>${ps!=null?(Math.abs(ps-sub)>1?'Beda PDF: '+fm(ps):'cocok PDF'):''}</td></tr>`});
- $('tb').innerHTML=h;$('sum').innerHTML=`Jumlah pekerjaan: <b>${fm(tot)}</b>`+(M.pdfTotal!=null?(Math.abs(M.pdfTotal-tot)>1?` <span class=bad>Beda PDF: ${fm(M.pdfTotal)}</span>`:' cocok PDF'):'')+` · Mode baca: ${M.mode||'-'} · ${M.secs.reduce((a,s)=>a+s.items.length,0)} item`}
+ $('tb').innerHTML=h;$('sum').innerHTML=`Jumlah pekerjaan: <b>${fm(tot)}</b>`+(M.pdfTotal!=null?(Math.abs(M.pdfTotal-tot)>1?` <span class=bad>Beda PDF: ${fm(M.pdfTotal)}</span>`:' cocok PDF'):'')+` · Mode baca: ${M.mode||'-'} · ${M.secs.reduce((a,s)=>a+s.items.length,0)} item`+(M.dual?` · Kolom total: <select id=dualsel>${M.dual.labels.map((l,i)=>`<option value=${i}${i===M.dual.opt?' selected':''}>${esc(l)}</option>`).join('')}</select>`:'');const ds=$('dualsel');if(ds)ds.onchange=()=>{M=parseQuotation(RP.items,RP.tf,+ds.value);autoSchedule(M.secs,weeks());render()}}
 document.addEventListener('input',e=>{const t=e.target,k=t.dataset.k;if(k==null||!M)return;const s=M.secs[k];
  if(t.dataset.i==null){s[t.dataset.f]=t.value;return}const it=s.items[t.dataset.i],f=t.dataset.f,v=t.value;
  if(f==='amt'){const n=v===''?0:toNum(v.replace(/\s/g,''));if(!isNaN(n)){it.amt=n;it.ok=true;const d=(String(it.vol0??'').split('.')[1]||'').length;if(it.price>0&&it.vol0!=null&&Math.abs(n/it.price-it.vol0)<=0.5*Math.pow(10,-d)+1e-9)it.vol=n/it.price;else if(it.vol)it.price=n/it.vol}return}if(['vol','price'].includes(f)){it[f]=v===''?null:toNum(v.replace(/\s/g,''));it.ok=false}else if(['s','f'].includes(f))it[f]=Math.max(1,Math.min(MAXW,parseInt(v)||1));else it[f]=v});
@@ -3687,7 +3703,7 @@ document.addEventListener('click',e=>{const t=e.target;if(!M)return;
   M.secs[k].items.splice(i,1,...parts);render()}
  if(t.dataset.add){M.secs[t.dataset.add].items.push({name:'',spec:'',vol:1,sat:'ls',price:0,s:1,f:1,amt:0});render()}});
 async function go(file){try{say('Membaca PDF…');await load('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js');await load('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
- const r=await readPdf(file);M=parseQuotation(r.items,r.tf);if(!M.secs.length)throw new Error('Tabel pekerjaan tidak terbaca. Tambahkan seksi/item manual atau coba PDF lain.');
+ const r=await readPdf(file);RP=r;M=parseQuotation(r.items,r.tf,0);if(!M.secs.length)throw new Error('Tabel pekerjaan tidak terbaca. Tambahkan seksi/item manual atau coba PDF lain.');
  autoSchedule(M.secs,weeks());render();say('Selesai membaca. Periksa tabel (baris &quot;Beda PDF&quot; = angka tidak cocok), koreksi bila perlu, lalu klik "Buat Excel".')}catch(err){say('Error: '+err.message)}}
 async function importXlsx(file){try{say('Membaca Excel…');await load('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js');await load('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
  const wb=new ExcelJS.Workbook();await wb.xlsx.load(await file.arrayBuffer());
