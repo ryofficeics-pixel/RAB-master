@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cara Kerja RAP→RAB</title>
+<meta name="claude:search" content="Diagram cara kerja dan cara pakai alat RAP ke RAB: unduh template Excel, isi RAP bersama tim di Google Sheets, import kembali ke HTML, lalu buat file ADMIN, STAFF, script dan RAB klien. Berisi alur bergambar, anatomi sheet template, rumus harga RAB dengan override manual, dan tabel file mana yang memuat RAP. Mirip diagram alur kerja atau panduan proses.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: technical process guide for a construction estimating team
+   IDEA a construction drawing sheet: clean linework, numbered stations, a title-block feel
+   PICTURE the full route: HTML → spreadsheet → HTML → five output files, with the revision loop
+   COLOUR white ground, ink, HTML blue, spreadsheet green, red for "RAP / internal"
+   TYPE Archivo 800 titles + Archivo text
+   LAYOUT title + legend, route figure full width; below, anatomy, price rule, who-sees-what, rules; stacks under 600px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f161d);--ink:light-dark(#14202b,#e6edf3);--mut:light-dark(#566472,#9aa8b5);--line:light-dark(#d5dde4,#2a3744);--h:light-dark(#1f5fbf,#6ea6ff);--hs:light-dark(#e8f0fc,#16263d);--s:light-dark(#1e7a46,#5cc98a);--ss:light-dark(#e6f4ec,#13281d);--r:light-dark(#c8372d,#ff7a6e);--rs:light-dark(#fcebea,#33191a);--card:light-dark(#ffffff,#16202a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-weight:800;font-size:clamp(24px,2.6vw,30px);line-height:1.1;letter-spacing:-.01em;margin:0 0 8px;text-wrap:balance}
+p{margin:0 0 12px;max-width:70ch}
+.lead{font-size:17px;color:var(--mut)}
+.leg{display:flex;flex-wrap:wrap;gap:8px 18px;margin:14px 0 0;font-size:14px}
+.leg span{display:inline-flex;align-items:center;gap:8px}
+.leg i{width:14px;height:14px;border-radius:3px;display:inline-block}
+.fig{position:relative;min-height:340px;margin-top:18px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font-family:Archivo,system-ui,sans-serif}
+.alt{background:light-dark(#f3f7f4,#121c17);border-block:1px solid var(--line)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:clamp(20px,4vw,48px);align-items:start}
+.scroll{overflow-x:auto}
+.sheet{min-width:660px;width:100%;height:auto;display:block;color:var(--ink)}
+.chain{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;margin:16px 0 8px}
+.st{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:10px 12px;flex:1 1 140px}
+.st b{display:block;font-size:14px}
+.st span{font-size:13px;color:var(--mut)}
+.st em{display:block;font-style:normal;font-weight:800;font-size:20px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ar{align-self:center;font-weight:800;color:var(--mut)}
+.st.g{border-color:var(--s);background:var(--ss)}
+.st.o{border:2px solid var(--h);background:var(--hs)}
+.ov{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;margin-top:12px;padding:12px 14px;border:2px dashed #d9a400;border-radius:8px;background:light-dark(#fff8db,#2a2410)}
+.ov b{font-size:20px;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td.c{text-align:center;font-weight:800;white-space:nowrap}
+.y{color:var(--s)}.n{color:var(--r)}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:99px;white-space:nowrap}
+.tag.r{background:var(--rs);color:var(--r)}.tag.g{background:var(--ss);color:var(--s)}.tag.b{background:var(--hs);color:var(--h)}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:14px;padding:0;list-style:none}
+.rules li{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--card)}
+.rules b{display:block}
+.note{font-size:13px;color:var(--mut)}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.ov{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<section class="band">
+<div class="wrap">
+<h1>RAP disusun di spreadsheet, modul dibuat di HTML</h1>
+<p class="lead">Tim menyusun RAP dan harga RAB di satu template Excel/Google Sheets. File itu diimport ke <b>rap-to-rab_V2.html</b>, lalu satu klik menghasilkan semua file proyek. Klien hanya menerima harga jual.</p>
+<div class="leg">
+<span><i style="background:var(--h)"></i>Di HTML (browser)</span>
+<span><i style="background:var(--s)"></i>Di spreadsheet (tim)</span>
+<span><i style="background:var(--r)"></i>Memuat RAP / margin: internal</span>
+</div>
+<div class="fig" id="flow"><svg id="fs" role="img" aria-label="Alur: unduh template di HTML, isi bersama tim di Google Sheets, download xlsx, import dan periksa di HTML, buat Excel menghasilkan file ADMIN, STAFF, script, RAB klien dan proyek json. Revisi kembali ke spreadsheet lalu import ulang."></svg></div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="wrap two">
+<div>
+<h2>Satu sheet RAB, dua sisi</h2>
+<p>Kolom A–G adalah RAB yang dicetak untuk klien. Di sebelah kanannya ada RAP sebagai referensi, sama seperti sheet "add 3 taman".</p>
+<p>Isi harga dasar cukup sekali di <b>HARGA DASAR</b>. <b>AHSP</b> mengalikan koefisien dengan harga itu. Hasilnya otomatis menjadi upah dan bahan per item di sheet RAB.</p>
+<p>Item yang tidak ada di AHSP: isi upah/bahan manual di kolom J/K, atau buat analisa baru di sheet AHSP (mis. X.10).</p>
+<p class="note">SETUP berisi tanggal proyek, daftar pelaksana, dan termin.</p>
+</div>
+<div class="scroll">
+<svg class="sheet" viewBox="0 0 760 400" role="img" aria-label="Sheet RAB: kolom A sampai G area print untuk klien, kolom H sampai S RAP referensi internal; tab AHSP, HARGA DASAR dan SETUP mengisi kolom RAP.">
+<defs><marker id="ma" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect x="10" y="40" width="370" height="290" rx="4" fill="var(--ss)" stroke="var(--s)" stroke-width="2"/>
+<rect x="384" y="40" width="366" height="290" rx="4" fill="var(--rs)" stroke="var(--r)" stroke-width="2"/>
+<text x="20" y="28" font-size="14" font-weight="800" fill="var(--s)">A–G · area print = RAB klien</text>
+<text x="394" y="28" font-size="14" font-weight="800" fill="var(--r)">H–S · RAP referensi (internal)</text>
+<g font-size="12" fill="var(--mut)" font-weight="600">
+<text x="22" y="62">No</text><text x="54" y="62">Uraian</text><text x="196" y="62">Vol</text><text x="236" y="62">Sat</text><text x="270" y="62">Harga</text><text x="330" y="62">Jumlah</text>
+<text x="396" y="62">Kode</text><text x="446" y="62">Upah</text><text x="502" y="62">Bahan</text><text x="560" y="62">RAP/sat</text><text x="622" y="62">Manual</text><text x="690" y="62">CEK</text>
+</g>
+<line x1="10" y1="72" x2="750" y2="72" stroke="var(--line)"/>
+<g font-size="12" fill="currentColor">
+<text x="22" y="96" font-weight="800">A</text><text x="54" y="96" font-weight="800">PEKERJAAN PERSIAPAN</text>
+<text x="22" y="124">1</text><text x="54" y="124">Bouwplank</text><text x="196" y="124">40</text><text x="236" y="124">m'</text><text x="270" y="124">…</text><text x="330" y="124">…</text>
+<text x="396" y="124">A.2.2</text><text x="446" y="124">2.631</text><text x="502" y="124">…</text><text x="560" y="124">…</text>
+<text x="22" y="152">2</text><text x="54" y="152">Item custom</text><text x="196" y="152">10</text><text x="236" y="152">m2</text><text x="270" y="152" font-weight="800">126.300</text><text x="330" y="152">…</text>
+<text x="396" y="152">X.10</text><text x="446" y="152">12.000</text><text x="502" y="152">93.200</text><text x="560" y="152">105.200</text>
+<rect x="266" y="164" width="60" height="20" rx="3" fill="#ffe680"/>
+<text x="22" y="180">3</text><text x="54" y="180">Pagar seng</text><text x="196" y="180">1</text><text x="236" y="180">ls</text><text x="270" y="180" font-weight="800" fill="#14202b">400.000</text>
+<rect x="618" y="166" width="62" height="20" rx="3" fill="#ffe680"/><text x="622" y="180" fill="#14202b">400.000</text>
+<text x="54" y="208" fill="var(--mut)">Subtotal A</text><text x="330" y="208" font-weight="800">…</text>
+<text x="396" y="236" fill="var(--r)">9.9.9</text><text x="690" y="236" fill="var(--r)" font-weight="800">kode?</text>
+<line x1="10" y1="256" x2="380" y2="256" stroke="currentColor"/>
+<text x="54" y="280" font-weight="800">GRAND TOTAL</text><text x="300" y="280" font-weight="800">23.450.000</text>
+<text x="54" y="306" fill="var(--mut)">tanda tangan, catatan</text>
+</g>
+<g font-size="13" font-weight="600">
+<rect x="10" y="352" width="70" height="30" rx="4" fill="var(--card)" stroke="currentColor" stroke-width="2"/><text x="45" y="372" text-anchor="middle" fill="currentColor">RAB</text>
+<rect x="90" y="352" width="80" height="30" rx="4" fill="var(--card)" stroke="var(--line)"/><text x="130" y="372" text-anchor="middle" fill="currentColor">AHSP</text>
+<rect x="180" y="352" width="120" height="30" rx="4" fill="var(--card)" stroke="var(--line)"/><text x="240" y="372" text-anchor="middle" fill="currentColor">HARGA DASAR</text>
+<rect x="310" y="352" width="80" height="30" rx="4" fill="var(--card)" stroke="var(--line)"/><text x="350" y="372" text-anchor="middle" fill="currentColor">SETUP</text>
+</g>
+<g fill="none" stroke="var(--mut)" stroke-width="1.6" color="var(--mut)">
+<path d="M232 351 C226 338 146 338 140 349" marker-end="url(#ma)"/>
+<path d="M130 351 C140 336 440 348 468 333" marker-end="url(#ma)"/>
+</g>
+<text x="450" y="352" font-size="12" fill="var(--mut)">AHSP mengisi upah/bahan</text>
+
+</svg>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>Harga RAB otomatis, bisa diganti manual</h2>
+<p>Margin berlaku global, disetel sekali di parameter sheet RAB (I2:J6). Contoh dari data uji, item X.10, margin 20%, pembulatan Rp 100:</p>
+<div class="chain">
+<div class="st g"><b>Upah (AHSP)</b><em>12.000</em><span>koef × harga dasar</span></div>
+<div class="ar">+</div>
+<div class="st g"><b>Bahan + alat</b><em>93.200</em><span>dari AHSP</span></div>
+<div class="ar">=</div>
+<div class="st"><b>RAP / sat</b><em>105.200</em><span>kolom N</span></div>
+<div class="ar">×1,20</div>
+<div class="st"><b>+ margin</b><em>126.240</em><span>sebelum dibulatkan</span></div>
+<div class="ar">↑</div>
+<div class="st o"><b>Harga RAB (F)</b><em>126.300</em><span>bulatkan ke atas Rp 100</span></div>
+</div>
+<div class="ov"><b>400.000</b><span>Jika kolom <b>P "Harga RAB MANUAL"</b> diisi, F memakai angka itu (sel kuning). Di HTML, kolom RAB/sat juga bisa diketik manual. Jika harga manual di bawah RAP, muncul peringatan.</span></div>
+<p class="note" style="margin-top:12px">Grand total = jumlah + overhead, dibulatkan ke bawah (ratus ribu, dst.), lalu dikurangi diskon.</p>
+</div>
+</section>
+
+<section class="band alt">
+<div class="wrap two">
+<div>
+<h2>Siapa melihat apa</h2>
+<p>Template berisi RAP di sisi kanan. Jangan bagikan file sheet-nya ke klien: kirim hasil cetak kolom A–G (PDF) atau file <b>RAB klien</b>.</p>
+<p class="note">File proyek .json dan ADMIN hanya untuk internal.</p>
+</div>
+<div class="scroll">
+<table>
+<thead><tr><th>File</th><th>Untuk</th><th>RAP</th><th>Margin</th><th>Harga RAB</th></tr></thead>
+<tbody id="who"></tbody>
+</table>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>Aturan agar import lancar</h2>
+<ul class="rules" id="rules"></ul>
+</div>
+</section>
+
+<script>
+{
+const who=[
+['Template (Sheets)','tim estimasi','r',1,1,1],
+['ADMIN .xlsx','internal','r',1,1,1],
+['Proyek .json','internal','r',1,1,1],
+['STAFF .xlsx','tim lapangan','g',0,0,0],
+['RAB klien .xlsx','klien','b',0,0,1],
+['Script .gs','admin Sheets','g',0,0,0]
+];
+const yn=v=>v?'<td class="c y">ya</td>':'<td class="c n">tidak</td>';
+document.getElementById('who').innerHTML=who.map(w=>`<tr><td><b>${w[0]}</b></td><td><span class="tag ${w[2]}">${w[1]}</span></td>${yn(w[3])}${yn(w[4])}${yn(w[5])}</tr>`).join('');
+
+const rules=[
+['Kode AHSP format teks','Ketik "2.2" sebagai teks, bukan angka/tanggal. Kode angka diberi peringatan.'],
+['Tambah baris: copy baris yang ada','Supaya formula ikut. Baris tanpa formula tetap terbaca, tapi harga di sheet kosong.'],
+['Angka harus angka','Volume atau harga yang tersimpan sebagai teks dianggap kosong dan diberi peringatan.'],
+['Maks 5 pelaksana per item','Batas dari V7. Item dengan 2+ pelaksana: isi pembagian volume di file STAFF.'],
+['Perhatikan kolom CEK','CEK menandai kode salah, harga dasar kosong, dan harga manual di bawah RAP.'],
+['Revisi = import ulang','Ubah di Sheets, download .xlsx, import lagi. HTML membandingkan harga dengan file.'],
+['Kapasitas','AHS 1000 baris, MATERIAL 994 baris. Lebih dari itu, download dibatalkan sebelum mulai.'],
+['Perubahan setelah kontrak','Disarankan: finalkan RAP dulu, perubahan berikutnya lewat PERUBAHAN PEKERJAAN.']
+];
+document.getElementById('rules').innerHTML=rules.map(r=>`<li><b>${r[0]}</b>${r[1]}</li>`).join('');
+
+const ST=[
+{z:'h',n:'1',t:'Unduh template',s:['tombol 1 di HTML','.xlsx: RAB + RAP + AHSP']},
+{z:'s',n:'2',t:'Isi bersama tim',s:['Google Sheets / Excel','harga, AHSP, pelaksana']},
+{z:'s',n:'3',t:'Download .xlsx',s:['File › Download','› Microsoft Excel']},
+{z:'h',n:'4',t:'Import & periksa',s:['tombol 2 di HTML','harga dicek vs file']},
+{z:'h',n:'5',t:'Buat Excel',s:['atur jadwal, termin,','PT & logo, lalu klik']}
+];
+const OUT=[
+{t:'ADMIN .xlsx',s:'RAP + RAB + selisih',k:'r',g:'internal'},
+{t:'STAFF .xlsx',s:'volume, jadwal',k:'g',g:'lapangan'},
+{t:'Script .gs',s:'otomasi Sheets',k:'g',g:'admin'},
+{t:'RAB klien',s:'harga jual saja',k:'h',g:'klien'},
+{t:'Proyek .json',s:'simpan / buka lagi',k:'r',g:'internal'}
+];
+const fill={h:'var(--hs)',s:'var(--ss)',r:'var(--rs)',g:'var(--card)'};
+const edge={h:'var(--h)',s:'var(--s)',r:'var(--r)',g:'var(--line)'};
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const box=(f,x,y,w,h)=>{
+let o=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${fill[f.z]}" stroke="${edge[f.z]}" stroke-width="2"/>`;
+o+=`<circle cx="${x+18}" cy="${y+20}" r="11" fill="${edge[f.z]}"/><text x="${x+18}" y="${y+24.5}" text-anchor="middle" font-size="13" font-weight="800" fill="var(--bg)">${f.n}</text>`;
+o+=`<text x="${x+36}" y="${y+25}" font-size="15" font-weight="800" fill="currentColor">${esc(f.t)}</text>`;
+f.s.forEach((l,i)=>{o+=`<text x="${x+14}" y="${y+50+i*17}" font-size="13" fill="var(--mut)">${esc(l)}</text>`});
+return o};
+const obox=(f,x,y,w,h)=>{
+let o=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${f.k==='r'?'var(--rs)':'var(--card)'}" stroke="${edge[f.k]}" stroke-width="2"/>`;
+o+=`<text x="${x+12}" y="${y+23}" font-size="14" font-weight="800" fill="currentColor">${esc(f.t)}</text>`;
+o+=`<text x="${x+12}" y="${y+42}" font-size="13" fill="var(--mut)">${esc(f.s)}</text>`;
+o+=`<text x="${x+12}" y="${y+60}" font-size="12" font-weight="600" fill="${edge[f.k]==='var(--line)'?'var(--mut)':edge[f.k]}">${esc(f.g)}</text>`;
+return o};
+const DEF='<defs><marker id="fa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>';
+const ln=(d,dash)=>`<path d="${d}" fill="none" stroke="currentColor" stroke-width="1.8" ${dash?'stroke-dasharray="5 5"':''} marker-end="url(#fa)"/>`;
+const fig=document.getElementById('flow'),s=document.getElementById('fs');
+const draw=()=>{
+const W=s.clientWidth;let o=DEF,H;
+if(W>=960){
+const m=16,g=34,bw=(W-2*m-4*g)/5,bh=92,y=72;
+H=390;
+ST.forEach((f,i)=>{const x=m+i*(bw+g);o+=box(f,x,y,bw,bh);if(i<4)o+=ln(`M${x+bw+3} ${y+bh/2} L${x+bw+g-3} ${y+bh/2}`)});
+const x2=m+(bw+g)+bw/2,x4=m+3*(bw+g)+bw/2;
+o+=ln(`M${x4} ${y-3} C${x4} ${y-46} ${x2} ${y-46} ${x2} ${y-5}`,1);
+o+=`<text x="${(x2+x4)/2}" y="${y-44}" text-anchor="middle" font-size="13" fill="var(--mut)">revisi: ubah di Sheets, import ulang</text>`;
+const x5=m+4*(bw+g)+bw/2,ow=(W-2*m-4*16)/5,oy=300,by=250;
+o+=`<path d="M${x5} ${y+bh+3} L${x5} ${by}" fill="none" stroke="currentColor" stroke-width="1.8"/>`;
+const c0=m+ow/2,c4=m+4*(ow+16)+ow/2;
+o+=`<path d="M${c0} ${by} L${c4} ${by}" fill="none" stroke="currentColor" stroke-width="1.8"/>`;
+OUT.forEach((f,i)=>{const x=m+i*(ow+16);o+=ln(`M${x+ow/2} ${by} L${x+ow/2} ${oy-3}`);o+=obox(f,x,oy,ow,72)});
+o+=`<text x="${x5-10}" y="${(y+bh+by)/2+4}" text-anchor="end" font-size="13" fill="var(--mut)">satu klik, 5 file</text>`;
+}else{
+const lw=26,cw=Math.min(W-32-lw,440),x=(W-cw-lw)/2,bh=88,g=30;let y=10;
+ST.forEach((f,i)=>{o+=box(f,x,y,cw,bh);if(i<4)o+=ln(`M${x+cw/2} ${y+bh+3} L${x+cw/2} ${y+bh+g-3}`);y+=bh+g});
+const y2=10+(bh+g)+bh/2,y4=10+3*(bh+g)+bh/2,rx=x+cw+lw-6;
+o+=ln(`M${x+cw+3} ${y4} L${rx} ${y4} L${rx} ${y2} L${x+cw+5} ${y2}`,1);
+o+=`<text x="${x+cw/2+8}" y="${10+2*(bh+g)-9}" font-size="12" fill="var(--mut)">← revisi: import ulang</text>`;
+y-=g;o+=ln(`M${x+cw/2} ${y+3} L${x+cw/2} ${y+g-3}`);
+o+=`<text x="${x+cw/2+10}" y="${y+g/2+4}" font-size="12" fill="var(--mut)">satu klik, 5 file</text>`;
+y+=g;const ow=(cw-12)/2,oh=72;
+OUT.forEach((f,i)=>{o+=obox(f,x+(i%2)*(ow+12),y+Math.floor(i/2)*(oh+12),ow,oh)});
+H=y+3*(oh+12)+4;
+}
+const hp=H+'px';if(fig.style.height!==hp)fig.style.height=hp;
+s.setAttribute('viewBox',`0 0 ${W} ${H}`);
+s.innerHTML=o};
+const ro=new ResizeObserver(draw);ro.observe(fig);
+}
+</script>
+</body>
+</html>
