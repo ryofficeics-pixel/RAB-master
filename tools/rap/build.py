@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build rap-to-rab_V1.html from quotation-to-ts_V7.html (generator Excel dipakai ulang) + sumber di folder ini.
+"""Build rap-to-rab_V2.html from quotation-to-ts_V7.html (generator Excel dipakai ulang) + sumber di folder ini.
 
 Jalankan dari root repo:  python3 tools/rap/build.py
 Setiap potongan V7 diambil lewat penanda teks yang harus muncul tepat satu kali; bila V7 berubah dan
@@ -10,7 +10,7 @@ import os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(ROOT, 'quotation-to-ts_V7.html')
-OUT = os.path.join(ROOT, 'rap-to-rab_V1.html')
+OUT = os.path.join(ROOT, 'rap-to-rab_V2.html')
 
 
 def die(msg):
@@ -40,7 +40,7 @@ lines = v7.split('\n')
 # ---------- head / css ----------
 i_style_end = one(v7, '</style>', 'akhir style')
 head = v7[:i_style_end]
-head = rep(head, '<title>Quotation PDF ke Time Schedule Excel</title>', '<title>RAP ke RAB + Time Schedule (Excel)</title>', 'title')
+head = rep(head, '<title>Quotation PDF ke Time Schedule Excel</title>', '<title>RAP ke RAB + Time Schedule (Excel) V2</title>', 'title')
 head += read('rap.css') + '\n</style></head><body>'
 
 # ---------- script inti V7: dari <script> sampai module.exports (makeXlsx & helper) ----------
@@ -118,7 +118,7 @@ i_co2 = one(v7, 'coLoad();coApply();', 'coLoad') + len('coLoad();coApply();')
 company = v7[i_co:i_co2]
 
 body = read('ui.html')
-js = read('rap.js')
+js = read('tpl.js') + '\n' + read('rap.js')
 
 out = (head + '\n' + body + '\n<script>\n' + core +
        '\n/* ===== RAP: data katalog (dari V7) ===== */\nconst AHSP_KAT=' + kat + ';\nconst HARGA_SMG=' + smg + ';\n' +

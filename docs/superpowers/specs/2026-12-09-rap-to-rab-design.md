@@ -40,3 +40,29 @@ Chromium headless (klik UI asli) + LibreOffice recalculation:
 - Grand total RAB UPDATE = RAB klien = HTML.
 - STAFF tanpa RAP/margin.
 - .gs lolos cek sintaks.
+
+## V2 — Template Excel/Google Sheets (rap-to-rab_V2.html)
+
+Alur: HTML "Unduh template" → isi bersama di Google Sheets/Excel → File > Download .xlsx → "Import" di HTML → "Buat Excel" (STAFF/ADMIN/.gs/RAB klien).
+
+Sheet template:
+- RAB: A–G = RAB klien (print area). Kanan = RAP referensi: I kode AHSP, J/K upah/bahan manual, L/M upah/bahan dari AHSP, N RAP/sat, O jumlah RAP, P harga RAB MANUAL (override), Q pelaksana, R margin item, S CEK. H = level (1 seksi, S subtotal, END).
+- F = IF(ISNUMBER(P), P, CEILING(ROUND(N*(1+margin),6), step)) → otomatis, bisa override.
+- Parameter I2:J6 (margin, step, overhead, digit pembulatan GT, disc); ringkasan L2:N6.
+- AHSP: analisa per kode (bisa tambah kode custom, mis. X.10); harga diambil dari HARGA DASAR via key.
+- HARGA DASAR: harga komponen (upah/bahan/alat) satu tempat.
+- SETUP: tanggal, daftar pelaksana, termin.
+
+Aturan import:
+- Yang dibaca input (bukan hasil formula); hasil cache F hanya untuk dibandingkan (toleransi 0,5).
+- Angka berupa teks → kosong + peringatan (sama dengan perilaku sheet).
+- Kode AHSP sebaiknya format teks (mis. "2.2" bukan angka); kode angka/tanggal → peringatan.
+- Baris sisipan tanpa formula tetap terbaca (HTML hitung ulang).
+- Item dengan rincian berbeda dari katalog → diekspor sebagai kode baru X.n.
+
+Hasil uji V2:
+- Template kosong & terisi direcalc LibreOffice: tanpa error; CEK menandai kode salah & harga kosong.
+- Import: semua harga satuan = file; ADMIN = HTML (selisih 0); RAB klien GT = file.
+- Round-trip JSON V1 & 300 item: identik.
+
+Batas: maks 5 pelaksana/item, AHS 1000 baris, MATERIAL 994 (warisan V7). Google Sheets tidak diuji langsung; hanya fungsi yang kompatibel Sheets.

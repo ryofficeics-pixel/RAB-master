@@ -7,7 +7,8 @@ const hk=(n,s)=>String(n??'').trim().toLowerCase()+'|'+String(s??'').trim().toLo
 const katOf=s=>/^A\./.test(s)?'Upah':/^C\./.test(s)?'Alat':'Bahan';
 const KATS=['Upah','Bahan','Alat'];
 /* katalog per kode */
-const CAT={};AHSP_KAT.forEach(x=>{const c=String(x[0]).trim();if(!c)return;const o=CAT[c]||(CAT[c]={code:c,name:x[1],sat:x[2],comps:[]});o.comps.push({kat:katOf(String(x[3])),kode:x[4],name:String(x[5]).trim(),sat:String(x[6]).trim(),koef:+x[7]||0,harga:x[8]==null||x[8]===''?null:+x[8],note:x[9]||''})});
+let CAT={},CATROWS=AHSP_KAT;function setCat(rows){CATROWS=rows;CAT={};rows.forEach(x=>{const c=String(x[0]).trim();if(!c)return;const o=CAT[c]||(CAT[c]={code:c,name:x[1],sat:x[2],comps:[]});o.comps.push({kat:katOf(String(x[3])),kode:x[4],name:String(x[5]).trim(),sat:String(x[6]).trim(),koef:+x[7]||0,harga:x[8]==null||x[8]===''?null:+x[8],note:x[9]||''})});}
+setCat(AHSP_KAT);
 /* angka: format Indonesia & internasional. money=true: "1.500" = 1500; selain itu "1.5" = 1,5 */
 function num(v,money){if(typeof v==='number')return isFinite(v)?v:NaN;let s=String(v??'').replace(/\s|Rp\.?/gi,'');if(s==='')return NaN;
  const neg=/^\(.*\)$/.test(s)||/^-/.test(s);s=s.replace(/[()\-+]/g,'');if(!/^[\d.,]+$/.test(s))return NaN;
@@ -17,22 +18,22 @@ function num(v,money){if(typeof v==='number')return isFinite(v)?v:NaN;let s=Stri
  else if(d>=0)r=(s.match(/\./g).length>1||(money&&/^\d{1,3}\.\d{3}$/.test(s)))?s.replace(/\./g,''):s;
  else r=s;const n=parseFloat(r);return isNaN(n)?NaN:(neg?-n:n)}
 const fm=n=>(Math.round(n)||0).toLocaleString('id-ID'),f2=n=>(+(+n||0).toFixed(4)).toLocaleString('id-ID',{maximumFractionDigits:4});
-const ceilTo=(x,st)=>{st=st>0?st:1;return Math.ceil(x/st-1e-9)*st};
+const ceilTo=(x,st)=>{st=st>0?st:1;const y=Math.round(x*1e6)/1e6;return Math.ceil(y/st-1e-9)*st};/* = CEILING(ROUND(x,6),st) di template */
 const splitPel=p=>{const o=[];String(p||'').split(/[,;:]/).map(x=>x.trim()).filter(Boolean).forEach(x=>{if(!o.some(y=>y.toLowerCase()===x.toLowerCase()))o.push(x)});return o};
 
 let P=null;
-function blank(){const t0=new Date();return{v:RAP_VER,meta:{client:'',project:'',quo:'',date:''},margin:15,rs:100,overhead:0,disc:0,rg:0,
+function blank(){const t0=new Date();setCat(AHSP_KAT);return{v:RAP_VER,cat:null,meta:{client:'',project:'',quo:'',date:'',addr1:'',addr2:''},margin:15,rs:100,overhead:0,disc:0,rg:0,
  d1:iso(t0),d2:iso(new Date(t0.getFullYear(),t0.getMonth(),t0.getDate()+41)),pel:'Pak Alfa, Pak Beta, Pak Charlie',termin:defTermin(4),hsd:{},
  secs:[{L:'A',name:'PEKERJAAN PERSIAPAN',items:[]}]}}
-const newItem=()=>({code:'',name:'',spec:'',vol:1,sat:'ls',comps:[],upOv:null,mtOv:null,pel:'',s:1,f:1});
+const newItem=()=>({code:'',name:'',spec:'',vol:1,sat:'ls',comps:[],upOv:null,mtOv:null,rabOv:null,pel:'',s:1,f:1});
 /* harga dasar: pastikan ada entri untuk komponen */
 function ensureH(c,harga,src){const k=hk(c.name,c.sat);if(!P.hsd[k])P.hsd[k]={kat:c.kat,name:c.name,sat:c.sat,harga:harga==null?null:harga,src:src||'Manual'};return P.hsd[k]}
 function applyCode(it,code){const C=CAT[code];if(!C)return false;it.code=code;if(!it.name)it.name=C.name;if(!it.sat||it.sat==='ls'||it.sat===C.sat)it.sat=C.sat;
  it.comps=C.comps.map(c=>{ensureH(c,c.harga,c.harga==null?'AHSP (harga kosong: '+(c.note||'isi manual')+')':'AHSP referensi');return{kat:c.kat,name:c.name,sat:c.sat,koef:c.koef,src:'AHSP',ak:c.koef}});it.upOv=null;it.mtOv=null;return true}
 function calc(it){let upC=0,mtC=0;const miss=[];
  const cs=(it.comps||[]).map(c=>{const h=P.hsd[hk(c.name,c.sat)],hg=h&&h.harga>0?+h.harga:0,kf=+c.koef||0;if(!(hg>0)&&kf>0)miss.push(c.name+' ('+c.sat+')');const b=kf*hg;if(c.kat==='Upah')upC+=b;else mtC+=b;return{...c,harga:hg,biaya:b}});
- const up=it.upOv!=null?+it.upOv:upC,mt=it.mtOv!=null?+it.mtOv:mtC,rap=up+mt,m=+P.margin||0,rab=rap>0?ceilTo(rap*(1+m/100),+P.rs||1):0,vol=+it.vol||0;
- return{cs,upC,mtC,up,mt,rap,rab,vol,miss,jRap:rap*vol,jRab:rab*vol}}
+ const up=it.upOv!=null?+it.upOv:upC,mt=it.mtOv!=null?+it.mtOv:mtC,rap=up+mt,m=+P.margin||0,rabA=rap>0?ceilTo(rap*(1+m/100),+P.rs||1):0,rab=it.rabOv!=null?+it.rabOv:rabA,vol=+it.vol||0;
+ return{cs,upC,mtC,up,mt,rap,rab,rabA,vol,miss,jRap:rap*vol,jRab:rab*vol}}
 function totals(){let rap=0,rab=0,up=0,mt=0,n=0;P.secs.forEach(s=>s.items.forEach(it=>{const c=calc(it);rap+=c.jRap;rab+=c.jRab;up+=c.up*c.vol;mt+=c.mt*c.vol;n++}));
  const ov=(+P.overhead||0)/100,tot=rab+rab*ov,n6=+P.rg||0,f=Math.pow(10,n6),dib=Math.floor(tot/f+1e-9)*f,gt=dib-(+P.disc||0);return{rap,rab,up,mt,n,tot,dib,gt}}
 /* ---------- validasi ---------- */
@@ -46,6 +47,7 @@ function issues(){const W=[],E=[];let k0=0;
   if(c.miss.length&&it.mtOv==null&&it.upOv==null)W.push(id+': harga dasar kosong untuk '+c.miss.join(', ')+' (dihitung 0)');
   else if(c.miss.length)W.push(id+': ada komponen tanpa harga dasar ('+c.miss.join(', ')+')');
   const pn=splitPel(it.pel);if(pn.length>1)W.push(id+': '+Math.min(5,pn.length)+' pelaksana: isi pembagian volume di file STAFF (BOBOT PEK AN-AR); bila kosong dibagi rata');if(!pn.length&&c.up>0)W.push(id+': pelaksana kosong: upah tidak bisa masuk BOBOT PEK ADMIN');if(pn.length>5)W.push(id+': '+pn.length+' pelaksana (maks 5, sisanya diabaikan)');
+  if(it.rabOv!=null&&c.rap>0&&it.rabOv<c.rap)W.push(id+': harga RAB manual '+fm(it.rabOv)+' di bawah RAP/sat '+fm(c.rap));
   if(it.code&&!CAT[it.code])W.push(id+': kode AHSP "'+it.code+'" tidak ada di katalog');
   if(it.code&&CAT[it.code]&&String(it.sat).trim().toLowerCase()!==String(CAT[it.code].sat).trim().toLowerCase())W.push(id+': satuan "'+it.sat+'" beda dengan satuan AHSP "'+CAT[it.code].sat+'" (koefisien per '+CAT[it.code].sat+')');
   k0++})});
@@ -55,13 +57,14 @@ function issues(){const W=[],E=[];let k0=0;
 /* ---------- simpan ---------- */
 let svT=0;function save(){clearTimeout(svT);svT=setTimeout(()=>{try{localStorage.setItem(LSK,JSON.stringify(strip(P)))}catch(e){say('Peringatan: gagal simpan otomatis ('+e.message+')')}},300)}
 function strip(p){return JSON.parse(JSON.stringify(p,(k,v)=>k==='_open'?undefined:v))}
-function readUI(){P.meta={client:$('cl').value,project:$('pj').value,quo:$('qn').value,date:$('qd').value};P.d1=$('d1').value;P.d2=$('d2').value;P.pel=$('pl').value;
+function readUI(){P.meta={...P.meta,client:$('cl').value,project:$('pj').value,quo:$('qn').value,date:$('qd').value};P.d1=$('d1').value;P.d2=$('d2').value;P.pel=$('pl').value;
  const m=num($('mg').value);P.margin=isNaN(m)?P.margin:m;P.rs=+$('rs').value||1;const o=num($('ov').value);P.overhead=isNaN(o)?0:o;const d=num($('dc').value,1);P.disc=isNaN(d)?0:d;P.rg=+$('rg').value||0;P.termin=TM.map(t=>({...t}))}
 function writeUI(){$('cl').value=P.meta.client||'';$('pj').value=P.meta.project||'';$('qn').value=P.meta.quo||'';$('qd').value=P.meta.date||'';$('d1').value=P.d1||'';$('d2').value=P.d2||'';$('pl').value=P.pel||'';
  $('mg').value=P.margin;$('rs').value=String(P.rs||1);if(!$('rs').value){$('rs').value='1';P.rs=1}$('ov').value=P.overhead||0;$('dc').value=P.disc||0;$('rg').value=String(P.rg||0);TM=(P.termin&&P.termin.length?P.termin:defTermin(4)).map(t=>({...t}));renderT()}
 function validP(o){if(!o||typeof o!=='object'||!Array.isArray(o.secs))throw new Error('bukan file proyek RAP');const b=blank();const p={...b,...o,meta:{...b.meta,...(o.meta||{})},hsd:o.hsd&&typeof o.hsd==='object'?o.hsd:{}};
  p.secs=o.secs.map((s,k)=>({L:String(s.L||String.fromCharCode(65+k%26)),name:String(s.name||''),items:(Array.isArray(s.items)?s.items:[]).map(it=>{const n={...newItem(),...it};n.comps=Array.isArray(n.comps)?n.comps.filter(c=>c&&c.name!=null).map(c=>({kat:KATS.includes(c.kat)?c.kat:'Bahan',name:String(c.name),sat:String(c.sat??''),koef:+c.koef||0,src:c.src||'Manual',ak:c.ak})):[];
-  n.vol=+n.vol||0;n.s=Math.max(1,parseInt(n.s)||1);n.f=Math.max(n.s,parseInt(n.f)||n.s);n.upOv=n.upOv==null||n.upOv===''?null:+n.upOv;n.mtOv=n.mtOv==null||n.mtOv===''?null:+n.mtOv;return n})}));
+  n.vol=+n.vol||0;n.s=Math.max(1,parseInt(n.s)||1);n.f=Math.max(n.s,parseInt(n.f)||n.s);n.upOv=n.upOv==null||n.upOv===''?null:+n.upOv;n.mtOv=n.mtOv==null||n.mtOv===''?null:+n.mtOv;n.rabOv=n.rabOv==null||n.rabOv===''?null:+n.rabOv;return n})}));
+ p.cat=Array.isArray(o.cat)&&o.cat.length?o.cat:null;setCat(p.cat||AHSP_KAT);
  for(const s of p.secs)for(const it of s.items)for(const c of it.comps)if(!p.hsd[hk(c.name,c.sat)])p.hsd[hk(c.name,c.sat)]={kat:c.kat,name:c.name,sat:c.sat,harga:null,src:'Manual'};return p}
 /* ---------- render ---------- */
 let TAB='tk';
@@ -75,7 +78,7 @@ function render(){pmTxt();$('pld').innerHTML=pels().map(x=>`<option value="${esc
    `<td><input class="n ${c.vol>0?'':'bad'}" ${A} data-f=vol value="${esc(it.vol)}" size=6></td><td><input ${A} data-f=sat value="${esc(it.sat)}" size=4 class="${String(it.sat||'').trim()?'':'bad'}"></td>`+
    `<td><input class="n ${it.upOv!=null?'ov':''}" ${A} style="min-width:92px" data-f=upOv value="${it.upOv!=null?it.upOv:Math.round(c.upC*100)/100}" size=9 title="${it.upOv!=null?'Manual (rincian: '+fm(c.upC)+'). Kosongkan untuk kembali ke rincian.':'Dari rincian. Ketik angka untuk isi manual.'}"></td>`+
    `<td><input class="n ${it.mtOv!=null?'ov':''}" ${A} style="min-width:92px" data-f=mtOv value="${it.mtOv!=null?it.mtOv:Math.round(c.mtC*100)/100}" size=9 title="${it.mtOv!=null?'Manual (rincian: '+fm(c.mtC)+'). Kosongkan untuk kembali ke rincian.':'Dari rincian. Ketik angka untuk isi manual.'}"></td>`+
-   `<td class="c ${c.rap>0?'':'bad'}">${fm(c.rap)}</td><td class=c><b>${fm(c.rab)}</b></td><td class=c>${fm(c.jRab)}</td>`+
+   `<td class="c ${c.rap>0?'':'bad'}">${fm(c.rap)}</td><td><input class="n ${it.rabOv!=null?'ov':''}" style="min-width:92px;font-weight:700" ${A} data-f=rabOv value="${it.rabOv!=null?it.rabOv:c.rabA}" size=9 title="${it.rabOv!=null?'Harga RAB manual (otomatis: '+fm(c.rabA)+'). Kosongkan untuk kembali otomatis.':'Otomatis = RAP/sat × (1+margin). Ketik angka untuk harga manual.'}"></td><td class=c>${fm(c.jRab)}</td>`+
    ['s','f'].map(f=>`<td><input class=n ${A} data-f=${f} value="${it[f]??''}" size=2></td>`).join('')+
    `<td><input list=pld ${A} data-f=pel value="${esc(it.pel||'')}" size=12 style="min-width:130px" placeholder="pilih/ketik"></td><td style="white-space:nowrap"><button data-open="${k},${i}" title="Rincian komponen (upah, bahan, alat)">${it._open?'▾':'▸'} ${it.comps.length}</button> <button data-up="${k},${i}" title="Naikkan">↑</button><button data-dn="${k},${i}" title="Turunkan">↓</button> <button data-dup="${k},${i}" title="Duplikat">⧉</button> <button data-del="${k},${i}" title="Hapus">×</button>${bad?' <span class=warn data-tip="Uraian, volume, satuan dan RAP/sat harus terisi">!</span>':''}${c.miss.length?' <span class=warn data-tip="'+esc('Harga dasar kosong: '+c.miss.join(', ')+'. Isi di tabel Harga satuan dasar.')+'">Rp</span>':''}</td></tr>`;
    if(it._open){h+=`<tr class=rin><td></td><td colspan=14><table><thead><tr><td>Kategori</td><td>Komponen</td><td>Sat</td><td class=n>Koefisien /${esc(it.sat)}</td><td class=n>Harga dasar (Rp)</td><td class=n>Biaya /${esc(it.sat)}</td><td class=n>Kebutuhan total</td><td></td></tr></thead><tbody>`+
@@ -86,7 +89,7 @@ function render(){pmTxt();$('pld').innerHTML=pels().map(x=>`<option value="${esc
  $('tb').innerHTML=h;renderK();renderH();renderR();save()}
 function renderK(){const t=totals(),mg=t.rab-t.rap,{W,E}=issues();
  $('kpi').innerHTML=`<div>Total RAP<br><b>${fm(t.rap)}</b></div><div>Upah<br><b>${fm(t.up)}</b></div><div>Bahan + alat<br><b>${fm(t.mt)}</b></div><div>Jumlah RAB (harga jual)<br><b>${fm(t.rab)}</b></div><div>Margin<br><b>${fm(mg)}</b> (${t.rap>0?(mg/t.rap*100).toFixed(2):'0'}% dari RAP · ${t.rab>0?(mg/t.rab*100).toFixed(2):'0'}% dari RAB)</div><div>Grand total klien<br><b>${fm(t.gt)}</b></div><div>${t.n} item</div>`;
- $('warn').textContent=(E.length?'HARUS DIBETULKAN:\n- '+E.slice(0,12).join('\n- ')+(E.length>12?'\n- … '+(E.length-12)+' lagi':'')+'\n':'')+(W.length?'Perhatian:\n- '+W.slice(0,12).join('\n- ')+(W.length>12?'\n- … '+(W.length-12)+' lagi':''):'')}
+ $('warn').textContent=(E.length?'HARUS DIBETULKAN:\n- '+E.slice(0,12).join('\n- ')+(E.length>12?'\n- … '+(E.length-12)+' lagi':'')+'\n':'')+(W.length?'Perhatian:\n- '+W.slice(0,12).join('\n- ')+(W.length>12?'\n- … '+(W.length-12)+' lagi':''):'')+(IMPW.length?'\nCatatan import / beda dengan file:\n- '+IMPW.slice(0,15).join('\n- ')+(IMPW.length>15?'\n- … '+(IMPW.length-15)+' lagi':''):'')}
 function usage(){const u={};P.secs.forEach(s=>s.items.forEach(it=>{const seen=new Set();(it.comps||[]).forEach(c=>{const k=hk(c.name,c.sat);if(!seen.has(k)){seen.add(k);u[k]=(u[k]||0)+1}})}));return u}
 function renderH(){const u=usage(),ks=Object.keys(P.hsd).filter(k=>u[k]).sort((a,b)=>{const x=P.hsd[a],y=P.hsd[b];return KATS.indexOf(x.kat)-KATS.indexOf(y.kat)||x.name.localeCompare(y.name)});
  $('hb').innerHTML=ks.length?ks.map(k=>{const x=P.hsd[k];return`<tr><td>${esc(x.kat)}</td><td>${esc(x.name)}</td><td>${esc(x.sat)}</td><td><input class="n ${x.harga>0?'':'bad'}" data-h="${esc(k)}" value="${x.harga>0?x.harga:''}" size=12 placeholder="isi harga"></td><td class=small>${esc(x.src||'')}</td><td class=c>${u[k]} item</td></tr>`}).join(''):'<tr><td colspan=6 class=hint>Belum ada komponen.</td></tr>';hsdOpts()}
@@ -110,7 +113,7 @@ document.addEventListener('input',e=>{const t=e.target;if(!P)return;
  const it=IT(t);
  if(t.dataset.c!=null){const c=it.comps[t.dataset.c];if(f==='koef'){const n=num(t.value);c.koef=isNaN(n)?0:n}save();return}
  if(f==='vol'){const n=num(t.value);it.vol=isNaN(n)?0:n}
- else if(f==='upOv'||f==='mtOv'){const n=num(t.value,1);it[f]=t.value.trim()===''||isNaN(n)?null:n}
+ else if(f==='upOv'||f==='mtOv'||f==='rabOv'){const n=num(t.value,1);it[f]=t.value.trim()===''||isNaN(n)?null:n}
  else if(f==='s'||f==='f'){it[f]=Math.max(1,Math.min(weeks(),parseInt(t.value)||1))}
  else if(['name','spec','sat','pel'].includes(f))it[f]=t.value;
  renderK();save()});
@@ -148,10 +151,10 @@ document.addEventListener('click',e=>{const t=e.target;if(!P)return;const xy=a=>
  if(t.dataset.reset){const[k,i]=xy(t.dataset.reset),it=P.secs[k].items[i];if(confirm('Kembalikan rincian ke komponen AHSP '+it.code+'? Komponen tambahan & isian manual upah/bahan dihapus.')){applyCode(it,it.code);render()}return}});
 $('addS').onclick=()=>{const L=P.secs.length?String.fromCharCode(Math.min(90,P.secs[P.secs.length-1].L.charCodeAt(0)+1)):'A';P.secs.push({L,name:'',items:[]});render()};
 $('auto').onclick=()=>{readUI();autoSchedule(P.secs.filter(s=>s.items.length),weeks());render();say('Jadwal otomatis: seksi berurutan dalam '+weeks()+' periode.')};
-$('pNew').onclick=()=>{if(!confirm('Mulai proyek baru? RAP yang sekarang (di browser ini) diganti. Simpan dulu ke .json bila perlu.'))return;P=blank();writeUI();render();say('Proyek baru.')};
+$('pNew').onclick=()=>{if(!confirm('Mulai proyek baru? RAP yang sekarang (di browser ini) diganti. Simpan dulu ke .json bila perlu.'))return;P=blank();IMPW=[];writeUI();render();say('Proyek baru.')};
 $('pSave').onclick=()=>{readUI();const b=new Blob([JSON.stringify(strip(P),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='RAP_'+(P.meta.quo||P.meta.project||'proyek').replace(/[\\/:*?"<>|]+/g,'_')+'.json';a.click();say('Proyek disimpan: '+a.download+' (INTERNAL: memuat RAP).')};
 $('pOpen').onclick=()=>{$('pFile').value='';$('pFile').click()};
-$('pFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{P=validP(JSON.parse(await f.text()));writeUI();render();say('Proyek dibuka: '+f.name)}catch(x){say('Error buka proyek: '+x.message)}};
+$('pFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{P=validP(JSON.parse(await f.text()));IMPW=[];writeUI();render();say('Proyek dibuka: '+f.name)}catch(x){say('Error buka proyek: '+x.message)}};
 /* ---------- Excel ---------- */
 function buildM(){readUI();const secs=P.secs.filter(s=>s.items.length).map(s=>({L:s.L,name:s.name,items:s.items.map(it=>{const c=calc(it);
   const ahs=it.mtOv!=null?(it.mtOv>0?[{name:'Bahan manual: '+String(it.name||'item').slice(0,60),sat:String(it.sat||'').trim(),koef:1,harga:+it.mtOv,tag:'RAP HTML (bahan manual)',uniq:1}]:[])
@@ -167,8 +170,8 @@ function rapPrefill(m,flat){const row={},ahs=[],mat=[],mk=new Map(),names=new Se
   for(const c of r.ahs)ahs.push({row:x.row,name:matName(c,x.row),koef:c.koef,tag:c.tag})}
  if(ahs.length>1000)throw new Error('Komponen bahan/alat '+ahs.length+' baris: melebihi kapasitas sheet AHS (1000).');
  if(mat.length>994)throw new Error('Jenis bahan/alat '+mat.length+': melebihi kapasitas sheet MATERIAL (994).');
- if(AHSP_KAT.length>1000)throw new Error('Katalog AHSP melebihi kapasitas sheet AHSP.');
- return{row,ahs,mat,cat:AHSP_KAT}}
+ if(CATROWS.length>1000)throw new Error('Katalog AHSP '+CATROWS.length+' baris: melebihi kapasitas sheet AHSP ADMIN (1000).');
+ return{row,ahs,mat,cat:CATROWS}}
 function buildRapSheets(ws,wr,put,m,flat){const R=m.rap,MN='#,##0',HD={font:{bold:true},fill:'BDD7EE',bd:1,al:{horizontal:'center',vertical:'middle',wrapText:true}},SE={font:{bold:true},fill:'DDEBF7',bd:1};
  put(ws,'A1','RAP - RENCANA ANGGARAN PROYEK',{font:{bold:true,size:13}});
  put(ws,'A2','INTERNAL: JANGAN DIBAGIKAN KE KLIEN. Salinan RAP saat file dibuat dari HTML (tidak ikut berubah). RAP berjalan (upah & material terkini) ada di sheet BOBOT PEK kolom AC-AG.',{font:{bold:true,color:{argb:'FFC00000'}}});
@@ -178,7 +181,7 @@ function buildRapSheets(ws,wr,put,m,flat){const R=m.rap,MN='#,##0',HD={font:{bol
  H.forEach((h,i)=>put(ws,cl(i+1)+'6',h,HD));ws.getRow(6).height=32;
  let r=7;const subs=[];let sk=-1,first=0;const closeSec=()=>{if(sk<0)return;put(ws,'C'+r,'Subtotal',{font:{bold:true},fill:'F2F2F2',bd:1});['J','L','M'].forEach(c=>put(ws,c+r,{formula:`SUM(${c}${first}:${c}${r-1})`},{font:{bold:true},fmt:MN,fill:'F2F2F2',bd:1}));subs.push(r);r++};
  flat.forEach(x=>{if(x.k!==sk){closeSec();sk=x.k;put(ws,'B'+r,m.secs[x.k].L,SE);put(ws,'C'+r,m.secs[x.k].name,SE);r++;first=r}
-  const a=x.it._rap,c=a.c,it=a.src,note=[it.upOv!=null?'upah manual':'',it.mtOv!=null?'bahan manual':'',c.miss.length?'harga dasar kosong: '+c.miss.join(', '):''].filter(Boolean).join('; ');
+  const a=x.it._rap,c=a.c,it=a.src,note=[it.upOv!=null?'upah manual':'',it.mtOv!=null?'bahan manual':'',it.rabOv!=null?'harga RAB manual':'',c.miss.length?'harga dasar kosong: '+c.miss.join(', '):''].filter(Boolean).join('; ');
   put(ws,'A'+r,x.row,{bd:1,al:{horizontal:'center'}});put(ws,'B'+r,m.secs[x.k].L+(x.i+1),{bd:1,al:{horizontal:'center'}});put(ws,'C'+r,x.it.name,{bd:1,al:{wrapText:true,vertical:'top'}});put(ws,'D'+r,a.code||null,{bd:1,al:{horizontal:'center'}});
   put(ws,'E'+r,x.it.vol,{bd:1,fmt:'#,##0.###'});put(ws,'F'+r,x.it.sat,{bd:1,al:{horizontal:'center'}});put(ws,'G'+r,c.up,{bd:1,fmt:MN});put(ws,'H'+r,c.mt,{bd:1,fmt:MN});
   put(ws,'I'+r,{formula:`G${r}+H${r}`},{bd:1,fmt:MN});put(ws,'J'+r,{formula:`E${r}*I${r}`},{bd:1,fmt:MN});put(ws,'K'+r,x.it.price,{bd:1,fmt:MN});put(ws,'L'+r,{formula:`E${r}*K${r}`},{bd:1,fmt:MN});
