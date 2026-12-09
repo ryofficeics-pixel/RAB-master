@@ -1,0 +1,13 @@
+/* ===== RAP ke RAB ===== */
+.int{background:#fff4e5;border:1px solid #d08a00;padding:4px 8px;color:#7a3e00;font-weight:700;margin:0 0 8px}
+td input.ov{background:#fff2cc!important;font-style:italic}
+td.c{text-align:right;white-space:nowrap;padding-right:4px}
+tr.rin td{background:#fbfaf3}
+tr.rin table{border-color:#c8c3a8}
+tr.rin table td{background:#fff}
+tr.it td.w{color:#c00000;font-size:10px}
+.kpi{display:flex;gap:18px;flex-wrap:wrap;margin-top:8px}.kpi div{background:#fff;border:1px solid var(--field);padding:4px 8px}.kpi b{font-size:13px}
+.tabs button.on{font-weight:700;box-shadow:inset 0 0 0 2px #7ac0ff}
+#warn{margin-top:6px;color:#c00000;white-space:pre-line}
+.small{font-size:10px}
+td select{height:19px;border-color:transparent;background:transparent;width:100%}
